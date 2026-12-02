@@ -249,23 +249,26 @@ class SecurityRules:
             r'DefaultEndpointsProtocol=https;AccountName=[^;]+;AccountKey=[a-zA-Z0-9+/=]{40,}'
         ]
 
-        for pattern in secret_patterns:
-            matches = re.findall(pattern, content)
-            if matches:
-                # Ensure the matched string isn't just a dummy placeholder like 'your_api_key_here'
-                val = str(matches[0]).lower()
-                if not any(placeholder in val for placeholder in ["your", "dummy", "placeholder", "xxx", "todo"]):
-                    findings.append(
-                        {
-                            "rule": "SEC_SECRET_EXPOSURE",
-                            "title": "Sensitive Secret Detected",
-                            "severity": "CRITICAL",
-                            "score": 100,
-                            "file": path,
-                            "description": "Exposed credentials or hardcoded secret detected"
-                        }
-                    )
-                    break
+        for line_no, line in enumerate(content.splitlines(), 1):
+            for pattern in secret_patterns:
+                match = re.search(pattern, line)
+                if match:
+                    val = (match.group(1) if match.lastindex else match.group(0)).lower()
+                    if not any(placeholder in val for placeholder in ["your", "dummy", "placeholder", "xxx", "todo"]):
+                        findings.append(
+                            {
+                                "rule": "SEC_SECRET_EXPOSURE",
+                                "title": "Sensitive Secret Detected",
+                                "severity": "CRITICAL",
+                                "score": 100,
+                                "file": path,
+                                "file_path": path,
+                                "line_number": line_no,
+                                "matched_pattern": match.group(0),
+                                "description": f"Exposed credentials or hardcoded secret detected in {path} (line {line_no})"
+                            }
+                        )
+                        return findings
 
 
 

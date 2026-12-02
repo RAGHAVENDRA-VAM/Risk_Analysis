@@ -123,23 +123,26 @@ class PipelineRules:
             r'DefaultEndpointsProtocol=https;AccountName=[^;]+;AccountKey=[^;]+'
         ]
 
-        for pattern in secret_patterns:
-            matches = re.findall(pattern, content)
-            if matches:
-                # Ensure it's not a variable expansion
-                match_val = str(matches[0])
-                if not match_val.startswith(("$", "(", "{")):
-                    findings.append(
-                        {
-                            "rule": "PIPELINE_SECRET_EXPOSURE",
-                            "title": "Secret Found In Pipeline",
-                            "severity": "CRITICAL",
-                            "score": 100,
-                            "file": path,
-                            "description": "Raw sensitive secret value detected in pipeline YAML"
-                        }
-                    )
-                    break
+        for line_no, line in enumerate(content.splitlines(), 1):
+            for pattern in secret_patterns:
+                match = re.search(pattern, line)
+                if match:
+                    match_val = match.group(1) if match.lastindex else match.group(0)
+                    if not str(match_val).startswith(("$", "(", "{")):
+                        findings.append(
+                            {
+                                "rule": "PIPELINE_SECRET_EXPOSURE",
+                                "title": "Secret Found In Pipeline",
+                                "severity": "CRITICAL",
+                                "score": 100,
+                                "file": path,
+                                "file_path": path,
+                                "line_number": line_no,
+                                "matched_pattern": match.group(0),
+                                "description": f"Raw sensitive secret value detected in {path} (line {line_no})"
+                            }
+                        )
+                        return findings
 
         return findings
 
